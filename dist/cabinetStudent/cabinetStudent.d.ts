@@ -1,5 +1,11 @@
 import { Discipline, Disciplines, DataStudent, Scores } from './types.js';
 /**
+ * Кількість навчальних років з тривалості навчання ("4 роки" -> 4, "3 роки 10 місяців" -> 4,
+ * "1 рік 4 місяці" -> 2): неповний рік теж окремий курс
+ * @returns кількість років або undefined, якщо формат невідомий
+ */
+export declare function parseStudyDuration(studyDuration: string): number | undefined;
+/**
  * Клас кабінету студента
  * @category CabinetStudent
  */

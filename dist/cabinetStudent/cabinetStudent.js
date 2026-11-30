@@ -4,6 +4,18 @@ import { getScores } from './scores.js';
 import { getSemester } from '../cabinet/utils.js';
 import { getDataStudent } from '../cabinet/data.js';
 /**
+ * Кількість навчальних років з тривалості навчання ("4 роки" -> 4, "3 роки 10 місяців" -> 4,
+ * "1 рік 4 місяці" -> 2): неповний рік теж окремий курс
+ * @returns кількість років або undefined, якщо формат невідомий
+ */
+export function parseStudyDuration(studyDuration) {
+    const years = Number(studyDuration.match(/(\d+)\s*(?:рік|роки|років)/i)?.[1] ?? 0);
+    const months = Number(studyDuration.match(/(\d+)\s*(?:місяц|міс)/i)?.[1] ?? 0);
+    if (!years && !months)
+        return undefined;
+    return years + Math.ceil(months / 12);
+}
+/**
  * Клас кабінету студента
  * @category CabinetStudent
  */
@@ -163,8 +175,8 @@ export class CabinetStudent {
         const enrollmentYear = academicYear(enrollmentDate);
         const currentYear = academicYear(now);
         let course = currentYear - enrollmentYear + 1;
-        const durationYears = parseInt(this.data.studyDuration);
-        if (isNaN(durationYears))
+        const durationYears = parseStudyDuration(this.data.studyDuration);
+        if (durationYears === undefined)
             return undefined;
         if (course < 1)
             course = 1;
