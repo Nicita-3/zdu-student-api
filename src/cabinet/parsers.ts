@@ -281,7 +281,6 @@ function extractNumericValue(html: string, regex: RegExp): number | undefined {
     return isNaN(value) ? undefined : value;
 }
 
-// TODO TEST
 /**
  * Парсить сторінку зі списком академічних груп викладача
  * @param html - HTML сторінки "Академічні групи"
@@ -290,31 +289,37 @@ function extractNumericValue(html: string, regex: RegExp): number | undefined {
 export function parseGroupsPage(html: string, semester: number): AcademicGroup[] {
     try {
         const groups: AcademicGroup[] = [];
-        const rowRegex =
-            /<tr[^>]*>\s*<td[^>]*>\s*<a[^>]+href="\.\/teachers\.cgi\?sesID=[^"]+?&(?:amp;)?n=1&(?:amp;)?grp=([^"&]+)&(?:amp;)?teacher=(\d+)"[^>]*>([^<]+)<\/a>\s*<\/td>\s*<td[^>]*>(\d+)<\/td>\s*<td[^>]*>([^<]+?)<br\s*\/?>\s*<em>([^<]+)<\/em>\s*<\/td>\s*<\/tr>/gi;
+        // Кожен рядок розбираємо окремо: верстка комірок змінювалась (div, кнопка друку),
+        // тож не прив'язуємось до точної структури всього рядка.
+        const rows = html.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) ?? [];
 
-        let match: RegExpExecArray | null;
+        for (const row of rows) {
+            const link =
+                /href="\.\/teachers\.cgi\?[^"]*?n=1&(?:amp;)?grp=([^"&]+)&(?:amp;)?teacher=(\d+)"[^>]*>([^<]+)<\/a>/i.exec(
+                    row,
+                );
+            if (!link) continue;
 
-        while ((match = rowRegex.exec(html)) !== null) {
-            const encodedName = match[1].trim();
-            const teacherId = match[2].trim();
-            const name = match[3].trim();
-            const course = parseInt(match[4].trim(), 10);
-            const specialty = match[5].trim();
-            const faculty = match[6].trim();
+            const cells = row.match(/<td[^>]*>[\s\S]*?<\/td>/gi) ?? [];
+            const course = parseInt(stripTags(cells[1] ?? ''), 10);
+            const info = cells[2] ?? '';
+            const specialty = stripTags(info.split(/<br\s*\/?>/i)[0] ?? '');
+            const faculty = stripTags(/<em>([\s\S]*?)<\/em>/i.exec(info)?.[1] ?? '');
+            const groupId = /[?&](?:amp;)?igrp=(\d+)/i.exec(row)?.[1];
 
-            // Формуємо повний URL журналу
-            const journalUrl = `./teachers.cgi?sesID={sesID}&n=1&grp=${encodedName}&teacher=${teacherId}`;
+            const encodedName = link[1].trim();
+            const teacherId = link[2].trim();
 
             groups.push({
-                name,
+                name: link[3].trim(),
                 semester,
                 encodedName,
-                course,
+                course: isNaN(course) ? 0 : course,
                 specialty,
                 faculty,
                 teacherId,
-                journalUrl,
+                groupId,
+                journalUrl: `./teachers.cgi?sesID={sesID}&n=1&grp=${encodedName}&teacher=${teacherId}`,
             });
         }
 
@@ -322,6 +327,15 @@ export function parseGroupsPage(html: string, semester: number): AcademicGroup[]
     } catch {
         return [];
     }
+}
+
+/** Прибирає HTML-теги й зайві пробіли */
+function stripTags(html: string): string {
+    return html
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
 }
 
 /**

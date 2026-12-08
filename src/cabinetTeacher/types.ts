@@ -56,6 +56,8 @@ export interface AcademicGroup {
     specialty: string;
     faculty: string;
     teacherId: string;
+    /** ID групи в деканаті (`igrp` з посилання на друк списку) */
+    groupId?: string;
     journalUrl: string;
 }
 

@@ -239,7 +239,6 @@ function extractNumericValue(html, regex) {
     const value = parseInt(match[1], 10);
     return isNaN(value) ? undefined : value;
 }
-// TODO TEST
 /**
  * Парсить сторінку зі списком академічних груп викладача
  * @param html - HTML сторінки "Академічні групи"
@@ -248,26 +247,31 @@ function extractNumericValue(html, regex) {
 export function parseGroupsPage(html, semester) {
     try {
         const groups = [];
-        const rowRegex = /<tr[^>]*>\s*<td[^>]*>\s*<a[^>]+href="\.\/teachers\.cgi\?sesID=[^"]+?&(?:amp;)?n=1&(?:amp;)?grp=([^"&]+)&(?:amp;)?teacher=(\d+)"[^>]*>([^<]+)<\/a>\s*<\/td>\s*<td[^>]*>(\d+)<\/td>\s*<td[^>]*>([^<]+?)<br\s*\/?>\s*<em>([^<]+)<\/em>\s*<\/td>\s*<\/tr>/gi;
-        let match;
-        while ((match = rowRegex.exec(html)) !== null) {
-            const encodedName = match[1].trim();
-            const teacherId = match[2].trim();
-            const name = match[3].trim();
-            const course = parseInt(match[4].trim(), 10);
-            const specialty = match[5].trim();
-            const faculty = match[6].trim();
-            // Формуємо повний URL журналу
-            const journalUrl = `./teachers.cgi?sesID={sesID}&n=1&grp=${encodedName}&teacher=${teacherId}`;
+        // Кожен рядок розбираємо окремо: верстка комірок змінювалась (div, кнопка друку),
+        // тож не прив'язуємось до точної структури всього рядка.
+        const rows = html.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) ?? [];
+        for (const row of rows) {
+            const link = /href="\.\/teachers\.cgi\?[^"]*?n=1&(?:amp;)?grp=([^"&]+)&(?:amp;)?teacher=(\d+)"[^>]*>([^<]+)<\/a>/i.exec(row);
+            if (!link)
+                continue;
+            const cells = row.match(/<td[^>]*>[\s\S]*?<\/td>/gi) ?? [];
+            const course = parseInt(stripTags(cells[1] ?? ''), 10);
+            const info = cells[2] ?? '';
+            const specialty = stripTags(info.split(/<br\s*\/?>/i)[0] ?? '');
+            const faculty = stripTags(/<em>([\s\S]*?)<\/em>/i.exec(info)?.[1] ?? '');
+            const groupId = /[?&](?:amp;)?igrp=(\d+)/i.exec(row)?.[1];
+            const encodedName = link[1].trim();
+            const teacherId = link[2].trim();
             groups.push({
-                name,
+                name: link[3].trim(),
                 semester,
                 encodedName,
-                course,
+                course: isNaN(course) ? 0 : course,
                 specialty,
                 faculty,
                 teacherId,
-                journalUrl,
+                groupId,
+                journalUrl: `./teachers.cgi?sesID={sesID}&n=1&grp=${encodedName}&teacher=${teacherId}`,
             });
         }
         return groups;
@@ -275,6 +279,14 @@ export function parseGroupsPage(html, semester) {
     catch {
         return [];
     }
+}
+/** Прибирає HTML-теги й зайві пробіли */
+function stripTags(html) {
+    return html
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
 }
 /**
  * Декодує назву групи з URL-encoded формату
