@@ -96,5 +96,7 @@ export function generateCookieString(sessGUID) {
 export function isLoginPage(html) {
     return (html.includes('Авторизація користувача') ||
         html.includes('user_name') ||
-        html.includes('Недійсний ідентифікатор сесії користувача'));
+        html.includes('Недійсний ідентифікатор сесії користувача') ||
+        // Сесію закрито: вхід з іншого місця тим самим логіном або минуло 24 години
+        html.includes('Сесія роботи завершена'));
 }
